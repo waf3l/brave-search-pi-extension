@@ -50,14 +50,14 @@ export default function (pi: ExtensionAPI) {
 
     const url = new URL(BRAVE_API_BASE + endpoint);
     
-    // Add query parameter
-    if (params.q) {
-      url.searchParams.set("q", params.q);
-      delete params.q;
+    // Map 'query' parameter from tool to 'q' for Brave API
+    if (params.query) {
+      url.searchParams.set("q", params.query);
     }
     
-    // Add other parameters
+    // Add other parameters (skip 'query' as we already handled it)
     for (const [key, value] of Object.entries(params)) {
+      if (key === 'query') continue; // Already handled
       if (value !== undefined && value !== null) {
         url.searchParams.set(key, String(value));
       }
