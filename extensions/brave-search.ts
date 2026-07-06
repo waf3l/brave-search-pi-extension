@@ -15,12 +15,16 @@ export default function (pi: ExtensionAPI) {
       const fs = require("node:fs");
       const os = require("node:os");
       
-      // Try multiple locations for .env file
+      // Try multiple locations for .env file (order matters - most specific first)
       const possiblePaths = [
-        path.resolve(__dirname, ".env"),
-        path.resolve(__dirname, "..", ".env"),
+        // Environment variable should already be checked above
+        // Check extension directory structure
         path.join(os.homedir(), ".pi", "agent", "extensions", "brave-search", ".env"),
         path.join(os.homedir(), ".pi", "agent", "extensions", "brave-search", "extensions", ".env"),
+        path.join(os.homedir(), ".pi", "agent", "extensions", "brave-search", "..", ".env"),
+        // Current working directory extensions folder
+        path.resolve(__dirname, ".env"),
+        path.resolve(__dirname, "..", ".env"),
       ];
       
       for (const envPath of possiblePaths) {
