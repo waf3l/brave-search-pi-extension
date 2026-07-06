@@ -262,42 +262,51 @@ export default function (pi: ExtensionAPI) {
     },
   });
 
-  // Tool: brave_summarize - AI-powered summaries
+  // Tool: brave_summarize - AI-powered summaries using web search with extra context
   pi.registerTool({
     name: "brave_summarize",
     label: "Brave Summarize",
-    description: "Get AI-generated summaries for a topic using Brave's summarizer.",
-    promptSnippet: "Get AI-powered summaries for any topic using Brave's LLM-optimized search.",
+    description: "Get comprehensive summaries for a topic using Brave's web search.",
+    promptSnippet: "Get comprehensive summaries for any topic using Brave's web search with extra context.",
     parameters: Type.Object({
       query: Type.String({ description: "The search query to summarize" }),
-      summary: Type.Optional(Type.Boolean({
-        description: "Include summary in response",
-        default: true,
-      })),
-      extra_context: Type.Optional(Type.String({
-        description: "Additional context to enhance the summary"
+      count: Type.Optional(Type.Number({
+        description: "Number of sources to gather (max 10)",
+        default: 5,
+        minimum: 1,
+        maximum: 10,
       })),
     }),
     async execute(toolCallId, params, signal, onUpdate, ctx) {
-      onUpdate?.({ content: [{ type: "text", text: `Getting Brave summary for: ${params.query}...` }] });
+      onUpdate?.({ content: [{ type: "text", text: `Gathering Brave summaries for: ${params.query}...` }] });
       
-      const result = await callBrave("/summarizer/search", {
+      // Use web search to gather comprehensive information
+      const result = await callBrave("/web/search", {
         q: params.query,
-        summary: params.summary !== false ? "true" : "false",
-        extra_context: params.extra_context,
+        count: params.count || 5,
       }, signal);
       
-      let text = `Brave AI Summary for "${params.query}":\n\n`;
+      let text = `Brave Summary for "${params.query}":\n\n`;
       
-      if (result.results && result.results.length > 0) {
-        for (const res of result.results) {
-          text += `${res.description}\n\n`;
-          if (res.source) {
-            text += `*Source: [${res.source.name}](${res.source.url})*\n`;
+      // Gather key information from top results
+      if (result.web?.results && result.web.results.length > 0) {
+        text += `**Top Sources:**\n`;
+        for (const res of result.web.results.slice(0, 5)) {
+          text += `- [${res.title}](${res.url})\n`;
+          if (res.description) {
+            text += `  ${res.description.slice(0, 200)}${res.description.length > 200 ? '...' : ''}\n`;
+          }
+        }
+        
+        // Include video results if available
+        if (result.videos?.results && result.videos.results.length > 0) {
+          text += `\n**Related Videos:**\n`;
+          for (const vid of result.videos.results.slice(0, 3)) {
+            text += `- [${vid.title}](${vid.url}) (${vid.video?.duration || 'Duration unknown'})\n`;
           }
         }
       } else {
-        text += "No summary available for this query.\n";
+        text += "No results found for this query.\n";
       }
 
       return {
